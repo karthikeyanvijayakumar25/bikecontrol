@@ -1390,6 +1390,16 @@ class Connection {
         _rssiConnectionStreams.add(existingDevice); // Notify UI of update
       }
 
+      // Windows also forwards its device-cache updates (DeviceWatcher) as scan
+      // results. For a device it cannot hear they carry rssi -127: a sleeping
+      // controller, not an advertisement. Connecting on one hangs 24-42 s in
+      // GetGattServicesAsync ("Failed to get services: Unreachable") and
+      // blocks the queue while the woken controller's real adverts go unused.
+      // Wait for a real advert (measured rssi) before (re)connecting.
+      if (!kIsWeb && Platform.isWindows && existingDevice == null && (result.rssi ?? 0) <= -127) {
+        return;
+      }
+
       if (scanResultAddsIdentity(_lastScanResult, result)) {
         _lastScanResult.removeWhere(
           (device) => device.deviceId == result.deviceId && device.services.contentEquals(result.services),
